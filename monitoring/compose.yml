@@ -2,6 +2,7 @@ services:
   prometheus:
     image: prom/prometheus:v3.15.1
     restart: unless-stopped
+    profiles: ["legacy"]
     ports:
       - "127.0.0.1:9090:9090"
     command:
@@ -40,10 +41,34 @@ services:
       - -retentionPeriod=30d
     volumes:
       - victoriametrics_data:/victoria-metrics-data
+  vmagent:
+    image: victoriametrics/vmagent:v1.115.0
+    restart: unless-stopped
+    command:
+      - -promscrape.config=/etc/vmagent/scrape.yml
+      - -remoteWrite.url=http://victoriametrics:8428/api/v1/write
+      - -remoteWrite.tmpDataPath=/vmagent-data
+      - -remoteWrite.maxDiskUsagePerURL=1GB
+    volumes:
+      - ./vmagent/scrape.yml:/etc/vmagent/scrape.yml:ro
+      - vmagent_data:/vmagent-data
+    ports:
+      - "127.0.0.1:8429:8429"
 
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.163.2
+    restart: unless-stopped
+    command:
+      - --config=/etc/otelcol-contrib/config.yml
+    volumes:
+      - ./otel-collector/config.yml:/etc/otelcol-contrib/config.yml:ro
+    networks:
+      - default
+      - observability
 volumes:
   prometheus_data:
   victoriametrics_data:
+  vmagent_data:
 
 networks:
   observability:
